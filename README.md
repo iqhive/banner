@@ -10,7 +10,7 @@ library. This repository is public; generated SVGs are self-contained.
 ## Install
 
 ```sh
-go get github.com/iqhive/banner@v1.0.1
+go get github.com/iqhive/banner@v1.0.5
 ```
 
 The public module can be fetched through the normal Go module proxy and checksum
@@ -207,7 +207,7 @@ flag overrides the app's selected theme; built-in names are `default`, `bluegree
 frame count or content. Terminal playback honors `NO_COLOR` including an empty
 value, `COLORTERM=truecolor` or `24bit`, and `TERM=dumb`. It restores colors and
 the cursor on normal completion, interrupts and write errors. Exit codes are
-zero for success, one for build or I/O errors, two for usage and 130 for an
+zero for success or `-help`, one for build or I/O errors, two for usage and 130 for an
 interrupt. Signal handling belongs to `RunCLI`; library users pass an interrupt
 channel to `Play` themselves.
 
@@ -277,12 +277,10 @@ clipping or touching letters. Custom `WordmarkOptions.Font` maps are respected
 and never replaced. Names wider than the terminal even in the compact font
 return an error. Both font factories return independent maps for customization.
 
-## Repository history and releases
+## Releases
 
-The main branch contains a single `Initial commit` with the finished shared
-generator. `v1.0.0` is the first supported release. Later changes are separate
-commits and immutable version tags. Consumers pin the release used by their
-hero tooling; v1.0.1 adds one-column glyph details and a clearer compact `m`.
+Each release is a version tag. Consumers pin the release used by their hero
+tooling.
 
 ## Licence and trademarks
 
