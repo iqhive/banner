@@ -11,6 +11,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode/utf8"
 )
 
 // hive.svg contains sanitized vector paths from https://iqhive.com/img/icons/logo.svg.
@@ -316,7 +317,13 @@ func writeShot(b *bytes.Buffer, s *shot, palette []Paint) {
 		if rs := text[st]; rs != nil && p.Background != 0 {
 			fmt.Fprintf(b, `<path class="g%d" d="`, st)
 			for _, r := range rs {
-				fmt.Fprintf(b, "M%d %dh%dv%dh-%dz", r.x*cellW, r.y*cellH, r.n*cellW, cellH, r.n*cellW)
+				// Blanks inside a segment stay transparent, as in the terminal.
+				x := r.x
+				for _, word := range strings.Split(r.text, " ") {
+					n := utf8.RuneCountInString(word)
+					fmt.Fprintf(b, "M%d %dh%dv%dh-%dz", x*cellW, r.y*cellH, n*cellW, cellH, n*cellW)
+					x += n + 1
+				}
 			}
 			b.WriteString(`"/>`)
 		}

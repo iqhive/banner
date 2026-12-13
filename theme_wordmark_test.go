@@ -150,6 +150,11 @@ func TestInvalidAnimation(t *testing.T) {
 		func(a *Animation) { a.Frames[0].Cells[0][0].Rune = '\x01' }, func(a *Animation) { a.Title = "\x01" },
 		func(a *Animation) { a.Theme = DefaultTheme(); a.Theme.Font = "url(https://example.com/font)" },
 		func(a *Animation) { a.Theme = DefaultTheme(); a.Theme.Body = 0xffffffff },
+		func(a *Animation) { a.Title = "\uffff" },
+		func(a *Animation) { a.Frames[0].Cells[0][0].Rune = 0xfffe },
+		func(a *Animation) { a.Theme = DefaultTheme(); a.Theme.Font = "16px monospace\x01" },
+		func(a *Animation) { a.Theme = DefaultTheme(); a.Theme.Font = "16px monospace /*" },
+		func(a *Animation) { a.Theme = DefaultTheme(); a.Theme.Font = `16px "SF Mono, monospace` },
 	}
 	for i, change := range mutations {
 		a := mustAnimation(t)

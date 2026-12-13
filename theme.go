@@ -149,10 +149,27 @@ func (t Theme) validate() error {
 			return errors.New("banner: colors must be 24-bit RGB")
 		}
 	}
-	if t.Font == "" || strings.ContainsAny(t.Font, "{}<>;@\\\r\n") || strings.Contains(strings.ToLower(t.Font), "url(") {
+	if t.Font == "" || strings.ContainsAny(t.Font, "{}<>;@\\") || strings.Contains(strings.ToLower(t.Font), "url(") || breaksCSS(t.Font) {
 		return errors.New("banner: font must name local fonts only")
 	}
 	return nil
+}
+
+// breaksCSS reports whether font would make the SVG malformed, or would swallow
+// the animation rules after it with an open comment or quoted name.
+func breaksCSS(font string) bool {
+	var quote rune
+	for _, r := range font {
+		switch {
+		case !xmlSafe(r):
+			return true
+		case r == quote:
+			quote = 0
+		case quote == 0 && (r == '"' || r == '\''):
+			quote = r
+		}
+	}
+	return quote != 0 || strings.Contains(font, "/*")
 }
 
 func (t Theme) palette(letters int) []Paint {

@@ -121,7 +121,12 @@ func LayoutWordmark(word string, opts WordmarkOptions) (Wordmark, error) {
 	return out, nil
 }
 
-const markTop = 2
+// The sweep covers the glyph rows from markTop and one row of noise either side.
+const (
+	markTop     = 2
+	sweepTop    = markTop - 1
+	sweepBottom = markTop + 10 // exclusive
+)
 
 func noise(seed uint64, s string) uint64 {
 	sum := sha256.Sum256([]byte(fmt.Sprintf("%d:%s", seed, s)))
@@ -228,7 +233,7 @@ func Opening(spec Card) ([]Frame, Frame, error) {
 	cut := func(hold time.Duration) { frame := f; frame.Hold = hold; frames = append(frames, frame) }
 	for step := range 22 {
 		f = Frame{}
-		for y := markTop - 1; y <= markTop+9; y++ {
+		for y := sweepTop; y < sweepBottom; y++ {
 			for x := left; x < right; x++ {
 				digit := hexDigit(noise(spec.Wordmark.Seed, fmt.Sprintf("%d:%d:%d", step/2, y, x/16)), x%16)
 				sweep := (x - left) * 11 / (right - left)

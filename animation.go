@@ -43,6 +43,12 @@ func (a Animation) letters() int {
 	return n
 }
 
+// xmlSafe reports whether r can appear in the SVG. XML 1.0 excludes U+FFFE and
+// U+FFFF even though both are valid runes.
+func xmlSafe(r rune) bool {
+	return utf8.ValidRune(r) && !unicode.IsControl(r) && r != 0xfffe && r != 0xffff
+}
+
 // Validate checks frame bounds, durations, styles, theme and XML-safe runes.
 // Text placement clips at the grid edge; callers should test their own layouts.
 func (a Animation) Validate() error {
@@ -57,7 +63,7 @@ func (a Animation) Validate() error {
 	}
 	for _, text := range []string{a.Title, a.Description, a.Command} {
 		for _, r := range text {
-			if unicode.IsControl(r) && r != '\n' && r != '\t' && r != '\r' {
+			if !xmlSafe(r) && r != '\n' && r != '\t' && r != '\r' {
 				return errors.New("banner: metadata contains an invalid control character")
 			}
 		}
@@ -73,7 +79,7 @@ func (a Animation) Validate() error {
 				if c.Style < 0 || c.Style > Mark+4096 {
 					return errors.New("banner: invalid cell style")
 				}
-				if c.Rune != 0 && (!utf8.ValidRune(c.Rune) || unicode.IsControl(c.Rune)) {
+				if c.Rune != 0 && !xmlSafe(c.Rune) {
 					return errors.New("banner: cell contains an invalid or control rune")
 				}
 			}

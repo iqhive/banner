@@ -164,3 +164,57 @@ func TestSVG(t *testing.T) {
 		t.Error("two renderings of the same frames differ")
 	}
 }
+
+func TestHelpSucceeds(t *testing.T) {
+	var errs bytes.Buffer
+	if code := RunCLI([]string{"-h"}, io.Discard, &errs, fixture); code != 0 || !strings.Contains(errs.String(), "usage:") {
+		t.Fatalf("run(-h) = %d, stderr %q", code, errs.String())
+	}
+}
+
+func TestNullDeviceIsNotATerminal(t *testing.T) {
+	t.Setenv("TERM", "xterm")
+	f, err := os.OpenFile(os.DevNull, os.O_WRONLY, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer f.Close()
+	if IsTerminal(f) {
+		t.Fatal("output to the null device would play in real time")
+	}
+}
+
+// Clearing to the end of the line after column 80 erases that column in an
+// 80-column terminal, where the cursor has not wrapped yet.
+func TestFullRowKeepsLastColumn(t *testing.T) {
+	var f Frame
+	f.Text(0, 0, strings.Repeat("x", Cols), Plain)
+	f.Text(0, 1, "short", Plain)
+	for _, c := range []Colors{NoColor, TrueColor} {
+		var b bytes.Buffer
+		writeFrame(&b, &f, c, DefaultTheme().palette(0))
+		rows := strings.Split(b.String(), "\n")
+		if !strings.HasPrefix(rows[0], clearLine) || strings.Count(rows[0], clearLine) != 1 {
+			t.Errorf("full row is not cleared before drawing: %q", rows[0])
+		}
+		if !strings.HasSuffix(rows[1], clearLine) || strings.Count(rows[1], clearLine) != 1 {
+			t.Errorf("short row is not cleared after drawing: %q", rows[1])
+		}
+	}
+}
+
+func TestSVGBackgroundSkipsBlanks(t *testing.T) {
+	a := mustAnimation(t)
+	var f Frame
+	f.Text(1, 0, "ab c", Caret)
+	f.Hold = time.Second
+	a.Frames, a.StaticFrame = []Frame{f}, 0
+	var out bytes.Buffer
+	if err := WriteSVG(&out, a); err != nil {
+		t.Fatal(err)
+	}
+	want := fmt.Sprintf(`<path class="g%d" d="M10 0h20v22h-20zM40 0h10v22h-10z"/>`, Caret)
+	if !strings.Contains(out.String(), want) {
+		t.Fatalf("background covers the blank; want %s", want)
+	}
+}

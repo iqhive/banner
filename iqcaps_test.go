@@ -170,3 +170,25 @@ func TestIQCapsSansSerifI(t *testing.T) {
 		t.Fatal("override mutated input or timing")
 	}
 }
+
+func TestThemeOverrideKeepsClearedSceneBlank(t *testing.T) {
+	frames, card, err := Opening(Card{Word: "banner", Install: "go get example.com/banner"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	scene := card
+	scene.Clear(0, Rows)
+	scene.Text(2, 4, "demo", Plain)
+	scene.Hold = time.Second
+	frames = append(frames, scene)
+	a := Animation{Frames: frames, StaticFrame: len(frames) - 1, Title: "test", Description: "test", Command: "test"}
+	for _, theme := range []Theme{IQCapsTheme(), DefaultTheme()} {
+		a, err = a.WithTheme(theme)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if a.Frames[a.StaticFrame].Cells != scene.Cells {
+			t.Fatalf("%s put wordmark cells into a cleared scene:\n%s", theme.Name, PlainText(&a.Frames[a.StaticFrame]))
+		}
+	}
+}

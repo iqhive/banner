@@ -44,7 +44,12 @@ func (a Animation) WithTheme(theme Theme) (Animation, error) {
 		}
 		next := rebuilt[frame.openingIndex]
 		baseline := source.frames[frame.openingIndex]
+		erased := wordmarkErased(&frame, &baseline)
 		for y, row := range frame.Cells {
+			if erased && sweepTop <= y && y < sweepBottom {
+				next.Cells[y] = row
+				continue
+			}
 			for x, cell := range row {
 				if cell != baseline.Cells[y][x] {
 					next.Cells[y][x] = cell
@@ -56,4 +61,18 @@ func (a Animation) WithTheme(theme Theme) (Animation, error) {
 		a.Frames[i] = next
 	}
 	return a, nil
+}
+
+// wordmarkErased reports whether the caller cleared the opening's wordmark from
+// a copied frame, for example to draw a scene. Such rows belong to the caller:
+// comparing cells alone would let a wider rebuilt glyph show through the blanks.
+func wordmarkErased(f, baseline *Frame) bool {
+	for y := sweepTop; y < sweepBottom; y++ {
+		for x, cell := range baseline.Cells[y] {
+			if !isBlank(cell.Rune) && f.Cells[y][x] == cell {
+				return false
+			}
+		}
+	}
+	return true
 }

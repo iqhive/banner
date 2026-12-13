@@ -18,7 +18,7 @@ import (
 
 // RunCLI provides the shared -svg, -loop, -speed, -seed and -theme flags.
 // The builder owns project facts, scenes and the static frame index. Exit codes
-// are 0 for success, 1 for rendering or I/O failure, 2 for usage, and 130 for interruption.
+// are 0 for success or -help, 1 for rendering or I/O failure, 2 for usage, and 130 for interruption.
 func RunCLI(args []string, stdout, stderr io.Writer, build func(uint64) (Animation, error)) int {
 	// Nothing useful can be done when stderr itself fails.
 	logf := func(format string, a ...any) { _, _ = fmt.Fprintf(stderr, format, a...) }
@@ -35,6 +35,9 @@ func RunCLI(args []string, stdout, stderr io.Writer, build func(uint64) (Animati
 		fs.PrintDefaults()
 	}
 	if err := fs.Parse(args); err != nil {
+		if errors.Is(err, flag.ErrHelp) {
+			return 0
+		}
 		return 2
 	}
 	if *speed <= 0 || math.IsNaN(*speed) || math.IsInf(*speed, 0) || fs.NArg() > 0 {

@@ -22,13 +22,18 @@ type PlaybackOptions struct {
 }
 
 // IsTerminal reports whether w is a terminal that can take cursor movement.
+// The null device is a character device too, but nobody watches it play.
 func IsTerminal(w io.Writer) bool {
 	f, ok := w.(*os.File)
 	if !ok || os.Getenv("TERM") == "dumb" {
 		return false
 	}
 	fi, err := f.Stat()
-	return err == nil && fi.Mode()&os.ModeCharDevice != 0
+	if err != nil || fi.Mode()&os.ModeCharDevice == 0 {
+		return false
+	}
+	null, err := os.Stat(os.DevNull)
+	return err != nil || !os.SameFile(fi, null)
 }
 
 // Colors defines how the terminal's output is coloured.
@@ -171,17 +176,25 @@ func Play(w io.Writer, a Animation, opts PlaybackOptions) (err error) {
 }
 
 // writeFrame writes every row of f, each cleared to the end of the line, and
-// leaves the cursor at the end of the last row.
+// leaves the cursor at the end of the last row. A row that fills the grid is
+// cleared before it is drawn: in an 80-column terminal the cursor stays on the
+// last column, so clearing afterwards would erase the character there.
 func writeFrame(b *bytes.Buffer, f *Frame, c Colors, palette []Paint) {
 	for y := range Rows {
 		if y > 0 {
 			b.WriteByte('\n')
 		}
+		full := !isBlank(f.Cells[y][Cols-1].Rune)
+		if full {
+			b.WriteString(clearLine)
+		}
 		writeRow(b, &f.Cells[y], c, palette)
 		if c != NoColor {
 			b.WriteString(reset)
 		}
-		b.WriteString(clearLine)
+		if !full {
+			b.WriteString(clearLine)
+		}
 	}
 }
 
