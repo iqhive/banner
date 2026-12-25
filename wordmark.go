@@ -136,22 +136,23 @@ func noise(seed uint64, s string) uint64 {
 func hexDigit(d uint64, i int) rune { return rune("0123456789abcdef"[d>>(60-4*i)&15]) }
 
 // TaglineReveal selects when the opening's header line becomes visible.
-// Its zero value reveals the header with the title sweep.
+// Its zero value reveals the header with the wordmark.
 type TaglineReveal string
 
 const (
 	// TaglineBefore shows the complete header as the opening starts.
 	TaglineBefore TaglineReveal = "before"
-	// TaglineWithReveal reveals header columns with the wordmark sweep (default).
+	// TaglineWithReveal reveals the header with the wordmark (default): by
+	// columns under the sweep, by whole words under the stroke.
 	TaglineWithReveal TaglineReveal = "with reveal"
 	// TaglineAfter preserves the delayed reveal after the wordmark settles.
 	TaglineAfter TaglineReveal = "after"
 )
 
-// Card supplies project-specific words for the common opening sweep. ReadHold
-// defaults to 900ms; it controls only the settled opening card, not sweep speed.
-// Theme controls the opening typography; enclosing Animation.Theme can override
-// it when rendered or played.
+// Card supplies project-specific words for the common opening. ReadHold
+// defaults to 900ms; it controls only the settled opening card, not the
+// reveal's speed. Theme controls the opening typography; enclosing
+// Animation.Theme can override it when rendered or played.
 type Card struct {
 	Word, Tagline, Supporting, Install string
 	Wordmark                           WordmarkOptions
@@ -165,11 +166,15 @@ type Card struct {
 	Points []string
 	// PointInterval defaults to 200ms between point reveals.
 	PointInterval time.Duration
+	// Reveal defaults to RevealSweep (including the empty string).
+	Reveal Reveal
 }
 
-// Opening returns the shared noise sweep and its fully settled title card.
-// Noise is decorative SHA-256 data, unrelated to any demonstrated project output.
-// The returned card has no hold; callers choose its final reading duration.
+// Opening returns the shared opening reveal and its settled title card.
+// Card.Reveal chooses the noise sweep or the pen stroke; both have the same
+// frame count and holds. Noise and digits are decorative SHA-256 data, unrelated
+// to any demonstrated project output. The returned card has no hold; callers
+// choose its final reading duration.
 func Opening(spec Card) ([]Frame, Frame, error) {
 	mode := spec.TaglineReveal
 	if mode == "" {
@@ -177,6 +182,13 @@ func Opening(spec Card) ([]Frame, Frame, error) {
 	}
 	if mode != TaglineBefore && mode != TaglineWithReveal && mode != TaglineAfter {
 		return nil, Frame{}, errors.New("banner: invalid tagline reveal mode")
+	}
+	reveal := spec.Reveal
+	if reveal == "" {
+		reveal = RevealSweep
+	}
+	if reveal != RevealSweep && reveal != RevealStroke {
+		return nil, Frame{}, errors.New("banner: invalid wordmark reveal")
 	}
 	theme := Animation{Theme: spec.Theme}.theme()
 	if err := theme.validate(); err != nil {
@@ -228,11 +240,21 @@ func Opening(spec Card) ([]Frame, Frame, error) {
 		inMark[[2]int{c.X, c.Y}] = c
 	}
 	left, right := max(0, layout.Left-4), min(Cols, layout.Left+layout.Width+4)
+	var pens [][]markPixel
+	if reveal == RevealStroke {
+		pens = strokes(layout)
+	}
 	var frames []Frame
 	var f Frame
 	cut := func(hold time.Duration) { frame := f; frame.Hold = hold; frames = append(frames, frame) }
 	for step := range 22 {
 		f = Frame{}
+		if reveal == RevealStroke {
+			strokeFrame(&f, step, pens, func(c MarkCell) Style { return wordmarkStyle(theme, word, layout, c) })
+			strokeTagline(&f, step, spec.Tagline, mode)
+			cut(75 * time.Millisecond)
+			continue
+		}
 		for y := sweepTop; y < sweepBottom; y++ {
 			for x := left; x < right; x++ {
 				digit := hexDigit(noise(spec.Wordmark.Seed, fmt.Sprintf("%d:%d:%d", step/2, y, x/16)), x%16)
@@ -284,6 +306,7 @@ func Opening(spec Card) ([]Frame, Frame, error) {
 	cut(read)
 	f.Hold = 0
 	spec.TaglineReveal = mode
+	spec.Reveal = reveal
 	spec.Points = append([]string(nil), spec.Points...)
 	if spec.Wordmark.Font != nil {
 		font := make(map[rune]Glyph, len(spec.Wordmark.Font))

@@ -13,7 +13,7 @@ type openingSource struct {
 
 // WithTheme returns independent frames using theme, including theme-specific
 // uppercase glyphs and prefix gradients. Shared opening metadata makes CLI
-// overrides work without consumer sweep code. Caller overlays and timings are
+// overrides work without consumer reveal code. Caller overlays and timings are
 // preserved; manually drawn wordmarks should use the theme's style convention.
 func (a Animation) WithTheme(theme Theme) (Animation, error) {
 	a.Theme = theme

@@ -1,7 +1,7 @@
 # banner
 
 `github.com/iqhive/banner` is IQ Hive's shared Go package for animated README
-terminal heroes. It owns the cell model, pixel font, hexadecimal opening reveal,
+terminal heroes. It owns the cell model, pixel font, hexadecimal opening reveals,
 themes, SVG renderer, IQ Hive vector logo, terminal playback and command flags.
 Apps keep their factual taglines, real demonstration code, scene composition and
 reading durations in their own repositories. The package uses only Go's standard
@@ -49,11 +49,12 @@ return banner.Animation{
 }, nil
 ```
 
-`Opening` supplies the whole left-to-right sweep: seeded decorative noise,
-per-cell jitter, progressive letter settlement, removal of unneeded noise,
-letter colors and tinted cells, followed by the tagline, supporting line and
-install command. Use `Card.Points` instead of `Supporting` to reveal each
-supporting point independently. `PointInterval` defaults to 200 milliseconds;
+By default `Opening` supplies the whole left-to-right sweep: seeded decorative
+noise, per-cell jitter, progressive letter settlement, removal of unneeded
+noise, letter colors and tinted cells, followed by the tagline, supporting line
+and install command. `Card.Reveal` can select the stroke instead; see
+[Choose a reveal](#choose-a-reveal). Use `Card.Points` instead of `Supporting`
+to reveal each supporting point independently. `PointInterval` defaults to 200 milliseconds;
 positions stay anchored to the fully centered line so previous points do not
 jump as later points appear. The separator appears with the following point.
 Supplying both fields, empty points or text wider than the grid is rejected.
@@ -62,7 +63,7 @@ Supplying both fields, empty points or text wider than the grid is rejected.
 | Option | Behavior |
 | --- | --- |
 | `banner.TaglineBefore` (`"before"`) | Show the complete header as the opening starts. |
-| `banner.TaglineWithReveal` (`"with reveal"`, default) | Reveal header columns from left to right at the wordmark sweep's speed, without decorative jitter. |
+| `banner.TaglineWithReveal` (`"with reveal"`, default) | Reveal the header with the wordmark: columns from left to right at the sweep's speed without decorative jitter, or whole words under the stroke. |
 | `banner.TaglineAfter` (`"after"`) | Show the complete header after the wordmark settles, as before. |
 
 The empty value also selects `with reveal`. These modes change visibility
@@ -82,6 +83,44 @@ func main() {
 
 `build(seed uint64) (banner.Animation, error)` provides the animation above.
 For a complete, runnable example see [examples/demo/main.go](examples/demo/main.go).
+
+## Choose a reveal
+
+`Card.Reveal` selects how the wordmark arrives:
+
+| Option | Behavior |
+| --- | --- |
+| `banner.RevealSweep` (`"sweep"`, default) | Settle seeded hexadecimal noise into the letters from left to right. |
+| `banner.RevealStroke` (`"stroke"`) | Draw every letter at once along its strokes, one pen per letter. |
+
+The empty value also selects `sweep`, and any other value is rejected. Under
+the stroke each pen is a solid block in its letter's color. Every pen touches
+down in the first frame and moves at the same speed, one pixel per frame for
+the built-in fonts, leaving the settled digits behind as ink. Short letters
+finish first and there is no noise. Both reveals fill the same 22 frames with
+the same holds and return the same card, so changing the reveal moves no later
+frame.
+
+The stroke needs no stroke table. It derives each letter's drawing order from
+the glyph's shape, so compact and custom fonts work without extra data. A
+stroke starts at the top of what is left to draw and runs straight on while it
+can. Where it cannot, or where a diagonal run passes an undrawn pixel on the
+pen's row or column, it moves to the pixel with the fewest undrawn pixels
+around it, preferring straight on and then down. The pen lifts only when no
+undrawn pixel touches it, and no built-in glyph needs more than two lifts. A
+custom glyph of more than 20 pixels raises the speed of every pen in its word,
+so its letter still finishes inside the 22 frames.
+
+Under the stroke `TaglineWithReveal` shows whole words at their final columns,
+never part of a word. The words arrive evenly over the first 18 frames for
+every name and theme. `TaglineBefore` and `TaglineAfter` work as they do under
+the sweep. With either, the finished wordmark holds still from its last pen
+stroke until the 22 frames end.
+
+The stroke also writes a smaller SVG because it has no noise cells.
+[examples/stroke/main.go](examples/stroke/main.go) builds the demo card with
+the stroke: its `hero.svg` is about 26 kB, against about 59 kB for
+`examples/demo/hero.svg`. Play it with `make demo-stroke`.
 
 ## Draw and time scenes
 
@@ -161,8 +200,8 @@ cells, so a short prefix still passes through the intermediate orange colors.
 Set the same theme on `Card.Theme` and `Animation.Theme` when inspecting raw
 frames in your builder. Renderers and the CLI also resolve shared opening
 metadata automatically, so `-theme iqcaps` works without changing application
-sweep code. `Animation.WithTheme(theme)` returns a copy with resolved opening
-frames, preserving caller cell overlays, frame counts and holds. Commands,
+code. `Animation.WithTheme(theme)` returns a copy with resolved opening frames
+in the card's reveal, preserving caller cell overlays, frame counts and holds. Commands,
 headers and scene text keep their original case. Opening source metadata is
 immutable and carried by frame copies; use cell/hold comparisons or
 `reflect.DeepEqual` rather than pointer-sensitive `Frame == Frame` comparisons.
@@ -192,8 +231,11 @@ and `Cells` when debugging a name's layout.
 ## Generate and play
 
 ```sh
-make demo-svg                  # generate examples/demo/hero.svg
+make demo-svg                  # generate hero.svg in examples/demo and examples/stroke
 make demo                      # terminal playback; plain card when redirected
+make demo-sweep                # the sweep reveal, the same as make demo
+make demo-stroke               # the same card with the stroke reveal
+make demo-stroke ARGS='-loop -speed 0.5'  # pass flags to either demo
 go run ./examples/demo -svg /tmp/banner-light.svg -theme light
 go run ./examples/demo -svg /tmp/banner-bluegreen.svg -theme bluegreen
 go run ./examples/demo -svg /tmp/banner-iqcaps.svg -theme iqcaps
@@ -220,6 +262,7 @@ channel to `Play` themselves.
 | Add or refine pixel glyphs | `font.go` |
 | Resolve opening typography after a theme override | `opening_theme.go` |
 | Change spacing, seeded noise, sweep or shared opening timing | `wordmark.go` |
+| Change the stroke's drawing order, pen or tagline pacing | `reveal.go` |
 | Change typed-input steps or visible cursor | `typing.go` |
 | Change input validation or animation metadata | `animation.go` |
 | Change SVG geometry, deduplication, CSS timelines or static fallback | `svg.go` |
@@ -243,7 +286,11 @@ The default SVG geometry is 836 by 498 pixels: 80 columns by 20 rows, cells
 `banner_test.go` covers XML, reproducibility, flag validation, color handling and
 cursor restoration. `theme_wordmark_test.go` covers theme isolation, alternate
 colors, variable-width glyphs, spacing fallback, invalid input and writer
-failures. Run `make verify` before committing. For appearance changes also
+failures. `reveal_test.go` checks the stroke's frames against the sweep's,
+bounds the pen lifts of every built-in glyph, compares each glyph's drawing
+order with `testdata/strokes.txt` and pins the turns that only a custom font
+can reach. Update `testdata/strokes.txt` when a glyph or the drawing order
+changes. Run `make verify` before committing. For appearance changes also
 inspect direct SVG and an `<img>` in Chromium, all scenes and the loop edge,
 a narrow display, and native reduced motion. Browser emulation can fail to
 propagate reduced motion into SVG image resources; test with Chromium's

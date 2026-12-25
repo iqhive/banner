@@ -5,8 +5,9 @@
 // animated SVGs from the same styled character frames.
 //
 // A project supplies its facts and scenes as an Animation. Opening implements
-// the complete shared hexadecimal-noise reveal; callers supply Card text and
-// timing, not sweep code. DefaultTheme uses warm wordmarks and bluegreen scenes; BlueGreenTheme preserves
+// the complete shared reveal: a hexadecimal-noise sweep by default, or a pen
+// stroke when Card.Reveal selects it. Callers supply Card text and timing, not
+// reveal code. DefaultTheme uses warm wordmarks and bluegreen scenes; BlueGreenTheme preserves
 // the original palette. IQCapsTheme combines uppercase glyphs and a warm IQ
 // prefix with bluegreen remaining letters and scenes. LightTheme and custom themes reuse the same geometry.
 //
